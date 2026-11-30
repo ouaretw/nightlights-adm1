@@ -2,13 +2,14 @@
 {% block content %}
 <div class="wrap page-head">
   <h1>Economic analysis</h1>
-  <p>Three exploratory modules that put the nighttime-light panel next to documented economic data: the IMF World Economic Outlook
+  <p>Four exploratory modules that put the nighttime-light panel next to documented economic data: the IMF World Economic Outlook
     classification (April 2023), World Bank WDI population and GDP, and DOSE subnational GDP. Every chart is drawn from processed files
     you can download; every estimate below was produced by <code>pipeline/build_analysis.py</code>. These are associations, not causal
     effects, and nighttime radiance is not a measure of GDP.</p>
   <nav class="small" aria-label="On this page">Modules: <a href="#development">A · Lights and development</a> ·
     <a href="#subnational">B · Subnational disparities</a> · <a href="#population">C · Population versus development</a> ·
-    <a href="#an-sources">Sources and caveats</a></nav>
+    <a href="#mean-total">D · Mean versus total</a> · <a href="#an-sources">Sources and caveats</a> ·
+    country tables: <a href="countries.html">Countries</a></nav>
 </div>
 
 <div class="wrap">
@@ -143,6 +144,40 @@
     <div class="chart" id="c5" style="height:300px"></div>
     <figcaption class="an-cap" id="c5Cap"></figcaption>
   </figure>
+</section>
+
+<!-- ============================================================ D -->
+<section class="section" aria-labelledby="mean-total">
+  <div class="section-head">
+    <h2 id="mean-total">D · Mean versus total: intensity and size</h2>
+    <p>ADM1 units of one country · official annual composites · worked examples: United Arab Emirates, Indonesia</p>
+  </div>
+  <p class="serif an-q">Mean radiance says how brightly lit a province is on average; total radiance says how much light it emits in all.
+    For every unit, total = mean × valid pixels, so a large, thinly settled province can lead on total while trailing on mean, and a
+    small dense one the reverse. Which measure is right depends on the question: intensity (density of settlement and activity) or
+    amount (size of the economy or population).</p>
+  <div class="an-ctl" role="group" aria-label="Module D controls">
+    <label class="field"><span class="label">Country</span><select id="dCountry"></select></label>
+    <label class="field"><span class="label">Year</span><select id="dYear"></select></label>
+    <div class="field"><span class="label">Worked examples</span>
+      <div class="seg" id="dExample" role="group" aria-label="Worked examples">
+        <button type="button" data-x="ARE" aria-pressed="true">United Arab Emirates</button>
+        <button type="button" data-x="IDN" aria-pressed="false">Indonesia</button>
+      </div></div>
+  </div>
+  <div class="an-stats" id="dText" aria-live="polite"></div>
+  <div class="grid2 an-grid">
+    <figure class="panel an-fig">
+      <div class="panel-head"><h3 id="d1Title">Mean radiance and valid pixels</h3><button class="btn sm ghost" type="button" data-export="d">Export CSV</button></div>
+      <div class="chart" id="d1" style="height:380px"></div>
+      <figcaption class="an-cap" id="d1Cap"></figcaption>
+    </figure>
+    <figure class="panel an-fig">
+      <div class="panel-head"><h3 id="d2Title">Rank by mean and by total</h3></div>
+      <div class="table-scroll datatable" id="d2" style="max-height:430px"></div>
+      <figcaption class="an-cap" id="d2Cap"></figcaption>
+    </figure>
+  </div>
 </section>
 
 <section class="section" aria-labelledby="an-sources">

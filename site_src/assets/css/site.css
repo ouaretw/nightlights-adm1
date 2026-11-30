@@ -227,6 +227,9 @@ details.adv[open] .adv-summary { display: none; }
 .sw-missing { background: var(--map-missing); }
 .sw-zero { background: var(--map-zero); }
 .sw-unmatched { background: repeating-linear-gradient(45deg, var(--map-land) 0 3px, var(--map-hatch) 3px 4px); }
+.sw-group { background: repeating-linear-gradient(-45deg, #4f9fb0 0 3px, rgba(255,255,255,.75) 3px 4px); }
+.gap { stroke: var(--line-strong); stroke-width: .4; vector-effect: non-scaling-stroke; }
+.gap-hatch { fill: url(#hatch-group); pointer-events: none; }
 .sw-filtered { background: repeating-linear-gradient(-45deg, #fff 0 3px, #6FA9B5 3px 4.5px); }
 .sw-ndlsa { background: repeating-linear-gradient(45deg, #fff 0 2px, #8C9BA8 2px 3px); }
 
@@ -416,3 +419,20 @@ table tr.sel td { background: var(--accent-soft); }
 .an-cv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; }
 .an-cv > .hint { grid-column: 1 / -1; }
 @media (max-width: 900px) { .an-cv { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------ countries (v4) + mean vs total */
+.ct-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 1100px) { .ct-grid { grid-template-columns: 1fr; } }
+.ct-table td, .ct-table th { white-space: nowrap; }
+.th-sort { all: unset; cursor: pointer; font: inherit; color: inherit; }
+.th-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ct-profile { position: sticky; top: 76px; }
+.ct-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.ct-stats > div { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.ct-stats .label { font-size: .75rem; color: var(--muted); }
+.ct-stats b { font-size: 1.05rem; }
+.ct-stats .muted { font-size: .75rem; }
+.ct-charts figure { margin: 10px 0 0; }
+.ct-ch { font: 600 .8rem var(--sans); color: var(--ink-2); }
+.ct-ch .muted { font-weight: 400; }
+#dText p { max-width: 920px; margin: 8px 0 0; line-height: 1.6; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px 16px; }

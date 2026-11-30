@@ -24,8 +24,8 @@ const MEASURES = {
   pcnogf: { label: "Radiance per person, gas flares excluded", key: "ntl_nogf_5km_sum_per_capita", unit: UNIT.pc,
     note: "Total radiance outside 5 km buffers around gas-flaring sites, divided by WDI population. Removes light from oil and gas flaring." },
 };
-const S = { nat: null, A: null, M: null, adm1: null, dose: null, exp: {} };
-const st = { aYear: 2022, aM: "mean", aFind: null, bIso: "CHN", bYear: null, bM: "mean", bSel: null, cL: "nat", cYear: 2022, cIso: "", c5: "IND" };
+const S = { nat: null, A: null, M: null, adm1: null, dose: null, mt: null, exp: {} };
+const st = { aYear: 2022, aM: "mean", aFind: null, bIso: "CHN", bYear: null, bM: "mean", bSel: null, cL: "nat", cYear: 2022, cIso: "", c5: "IND", dIso: "ARE", dYear: null };
 
 // ---------------------------------------------------------------- helpers
 const yi = (y) => S.nat.years.indexOf(y);
@@ -515,6 +515,145 @@ function renderC5() {
   setExport("c5", ys.map((t, k) => ({ iso3: st.c5, year: t, ntl_sum: e.sum[k], pop: e.pop[k], gdp_ppp: e.gdp[k] })), ["iso3", "year", "ntl_sum", "pop", "gdp_ppp"], `${st.c5}_lights_pop_gdp.csv`);
 }
 
+// ================================================================ MODULE D
+// total = mean × valid pixels for every unit (identity of the source's coverage-weighted mean),
+// so on log axes of valid pixels (x) and mean (y) units with equal total lie on a diagonal.
+const pctS = (v, d = 0) => (v == null || !isFinite(v) ? "NA" : `${d3.format(`.${v > 0 && v < 0.01 ? 2 : d}f`)(100 * v)}%`);
+function dUnits() {
+  const ys = S.adm1.years, i = ys.indexOf(st.dYear), wi = S.mt.years.indexOf(st.dYear);
+  return Object.entries(S.adm1.units).filter(([, u]) => economyOf(u) === st.dIso && !String(u.tier).startsWith("none"))
+    .map(([code, u]) => {
+      const wv = S.mt.units[code]?.wv[wi], wt = S.mt.units[code]?.wt[wi], sum = u.sum[i];
+      // mean = sum / valid pixels (the source identity); keeps precision for very dim units, whose display copy of the mean is rounded
+      return { code, name: u.name, sum, wv, wt, mean: sum != null && wv > 0 ? sum / wv : u.mean[i] };
+    });
+}
+function dText(units) {
+  const ex = S.mt.examples[st.dIso], y = ex?.years[st.dYear];
+  const span = `${S.mt.years[0]}–${S.mt.years.at(-1)}`;
+  if (st.dIso === "ARE" && y) {
+    const s = ex.summary;
+    return `<p><b>United Arab Emirates, ${st.dYear}.</b> Abu Dhabi has the ${y.abu_dhabi_mean_rank === y.n_units ? "lowest" : `#${y.abu_dhabi_mean_rank}`} mean radiance of the
+      ${y.n_units} emirates (<span class="num">${fmtExact(y.abu_dhabi_mean)}</span> against Dubai's <span class="num">${fmtExact(y.dubai_mean)}</span> nW·cm⁻²·sr⁻¹) but
+      the ${y.abu_dhabi_sum_rank === 1 ? "largest" : `#${y.abu_dhabi_sum_rank}`} total: <b>${pctS(y.abu_dhabi_sum_share)}</b> of the country's light, because it holds
+      ${pctS(y.abu_dhabi_pixel_share)} of its valid pixels. Dubai emits ${pctS(y.dubai_sum_share)} of the light from ${pctS(y.dubai_pixel_share, 1)} of the pixels.
+      Abu Dhabi has the lowest mean in ${s.abu_dhabi_lowest_mean_years.length} of ${s.years} years and the largest total in ${s.abu_dhabi_largest_sum_years.length} of ${s.years} (${span}).</p>`;
+  }
+  if (st.dIso === "IDN" && y) {
+    const s = ex.summary, top = s.java_top6_by_mean_years;
+    return `<p><b>Indonesia, ${st.dYear}.</b> The six provinces on Java (DKI Jakarta, Banten, Jawa Barat, Jawa Tengah, DI Yogyakarta, Jawa Timur) emit
+      <b>${pctS(y.java_sum_share)}</b> of Indonesia's light from ${pctS(y.java_pixel_share, 1)} of its valid pixels. Their combined mean radiance is
+      <span class="num">${d3.format(".1f")(y.java_to_rest_mean_ratio)}×</span> that of the other ${y.n_units - 6} provinces (<span class="num">${fmtExact(y.java_mean)}</span> against
+      <span class="num">${fmtExact(y.rest_mean)}</span>); their mean ranks are ${y.java_mean_ranks.join(", ")} of ${y.n_units}. Java's provinces were the six brightest by mean in
+      ${top.length} of ${s.years} years (${span}), and Java's share of the national total stayed between ${pctS(s.java_sum_share_range[0])} and ${pctS(s.java_sum_share_range[1])}.
+      Java is the country's most densely settled island; provincial population is not part of this dataset, so density itself is not tested here.</p>`;
+  }
+  const ok = units.filter((u) => u.sum != null && u.mean != null);
+  if (ok.length < 2) return `<p>Fewer than two provinces with valid observations in ${st.dYear}.</p>`;
+  const tot = d3.sum(ok, (u) => u.sum), wv = d3.sum(ok, (u) => u.wv || 0);
+  const bySum = [...ok].sort((a, b) => b.sum - a.sum), byMean = [...ok].sort((a, b) => b.mean - a.mean);
+  const rM = new Map(byMean.map((u, k) => [u.code, k + 1])), rS = new Map(bySum.map((u, k) => [u.code, k + 1]));
+  const a = bySum[0], b = byMean[0];
+  const rho = spearman(ok.map((u) => u.sum), ok.map((u) => u.mean));
+  return `<p><b>${esc(S.nat.economies[st.dIso]?.name ?? st.dIso)}, ${st.dYear}.</b> Largest total: <b>${esc(a.name)}</b>, ${pctS(a.sum / tot)} of the light from
+    ${pctS(a.wv / wv)} of the valid pixels (mean rank ${rM.get(a.code)} of ${ok.length}). ${a.code === b.code ? "It also has the highest mean." :
+    `Highest mean: <b>${esc(b.name)}</b> (total rank ${rS.get(b.code)} of ${ok.length}).`} Rank correlation between mean and total across the
+    ${ok.length} provinces: <span class="num">${rho == null || !isFinite(rho) ? "NA" : d3.format(".2f")(rho)}</span> (1 = the two measures order provinces identically).</p>`;
+}
+function renderD() {
+  const units = dUnits();
+  $("dText").innerHTML = dText(units);
+  document.querySelectorAll("#dExample [data-x]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.x === st.dIso));
+  const pts = units.filter((u) => isPos(u.mean) && isPos(u.wv) && isPos(u.sum));
+  const grp = st.dIso === "IDN" || st.dIso === "ARE" ? new Set(Object.keys(S.mt.examples[st.dIso].units)) : null;
+  const grpLabel = st.dIso === "IDN" ? "Java (6 provinces)" : "Abu Dhabi and Dubai";
+  const name = S.nat.economies[st.dIso]?.name ?? st.dIso;
+  $("d1Title").textContent = `Mean radiance and valid pixels, ${name}, ${st.dYear}`;
+  const el = $("d1"); el.innerHTML = "";
+  if (pts.length < 2) { empty(el, "Fewer than two provinces with positive values in this year."); }
+  else {
+    const [W, H] = size(el);
+    const m = { t: 12, r: 18, b: 42, l: 58 };
+    const x = d3.scaleLog().domain(logDomain(pts.map((d) => d.wv))).range([m.l, W - m.r]);
+    const y = d3.scaleLog().domain(logDomain(pts.map((d) => d.mean))).range([H - m.b, m.t]);
+    const svg = d3.select(el).append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img")
+      .attr("aria-label", `Mean radiance against valid pixels for ${pts.length} provinces of ${name}, ${st.dYear}; diagonals mark equal total radiance`);
+    svg.append("defs").append("clipPath").attr("id", "dclip").append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.t - m.b);
+    // equal-total guides at powers of ten inside the plotted range
+    const [x0, x1] = x.domain(), [y0, y1] = y.domain();
+    const gd = svg.append("g").attr("class", "guides").attr("clip-path", "url(#dclip)");
+    const guides = d3.range(Math.ceil(Math.log10(x0 * y0)), Math.floor(Math.log10(x1 * y1)) + 1).map((e) => 10 ** e);
+    const step = Math.max(1, Math.ceil(guides.length / 6));
+    const guideLabels = [];
+    guides.filter((_, k) => k % step === 0).forEach((T) => {
+      gd.append("line").attr("x1", x(x0)).attr("y1", y(T / x0)).attr("x2", x(x1)).attr("y2", y(T / x1))
+        .attr("stroke", LIGHT).attr("stroke-width", 1).attr("stroke-dasharray", "3 4");
+      const xt = Math.min(x1, T / y1), yt = T / xt;   // where the guide leaves the plot (top or right edge)
+      if (xt > x0 && yt >= y0 && yt <= y1) guideLabels.push({ x: x(xt) - 4, y: y(yt) + 12, text: `total ${logLab(T)}` });
+    });
+    svg.append("g").attr("transform", `translate(0,${H - m.b})`).call((g) => axisLog(g, x, "x", Math.max(3, Math.floor(W / 110))));
+    svg.append("g").attr("transform", `translate(${m.l},0)`).call((g) => axisLog(g, y, "y", 5));
+    svg.append("text").attr("class", "axis-title").attr("x", (m.l + W - m.r) / 2).attr("y", H - 6).attr("text-anchor", "middle").text("Valid pixels (log scale)");
+    svg.append("text").attr("class", "axis-title").attr("transform", `translate(12,${(m.t + H - m.b) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("Mean radiance, nW·cm⁻²·sr⁻¹ (log)");
+    const col = (d) => (grp && grp.has(d.code) ? C2 : C1);
+    svg.append("g").attr("class", "pts").selectAll("circle").data(pts).join("circle").attr("cx", (d) => x(d.wv)).attr("cy", (d) => y(d.mean)).attr("r", 5)
+      .attr("fill", col).attr("stroke", "#fff").attr("stroke-width", 1.2);
+    const bySum = [...pts].sort((a, b) => b.sum - a.sum), byMean = [...pts].sort((a, b) => b.mean - a.mean);
+    const lab = pts.length <= 8 ? pts : [...new Map([...bySum.slice(0, 3), ...byMean.slice(0, 3)].map((d) => [d.code, d])).values()];
+    // labels: largest totals first; each tries right, then left of its point; dropped if it would overlap
+    // another label or a point (the table names every unit)
+    const boxes = pts.map((d) => ({ x0: x(d.wv) - 5, x1: x(d.wv) + 5, y0: y(d.mean) - 5, y1: y(d.mean) + 5 }));
+    const hit = (b) => boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+    const tw = (t) => t.length * 6.1 + 4;
+    const placed = [];
+    for (const d of [...lab].sort((a, b) => b.sum - a.sum)) {
+      const px = x(d.wv), py = y(d.mean) - 7, w = tw(d.name);
+      for (const side of [1, -1]) {
+        const bx = side > 0 ? px + 8 : px - 8 - w;
+        const box = { x0: bx, x1: bx + w, y0: py - 10, y1: py + 3 };
+        if (box.x0 < m.l || box.x1 > W - m.r) continue;
+        const own = boxes.findIndex((o) => o.x0 === px - 5 && o.y0 === y(d.mean) - 5);
+        const others = boxes.filter((_, k) => k !== own);
+        if (others.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0) || placed.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0)) continue;
+        placed.push(box);
+        svg.append("text").attr("class", "pt-label").attr("x", side > 0 ? px + 8 : px - 8).attr("text-anchor", side > 0 ? "start" : "end").attr("y", py).text(d.name);
+        break;
+      }
+    }
+    for (const g of guideLabels) {
+      const w = tw(g.text), box = { x0: g.x - w, x1: g.x, y0: g.y - 10, y1: g.y + 3 };
+      if (hit(box) || placed.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0)) continue;
+      placed.push(box);
+      gd.append("text").attr("class", "ref-label").attr("x", g.x).attr("y", g.y).attr("text-anchor", "end").style("fill", "#5B6B7A").text(g.text);
+    }
+    const del = d3.Delaunay.from(pts, (d) => x(d.wv), (d) => y(d.mean));
+    const ring = svg.append("circle").attr("r", 8).attr("fill", "none").attr("stroke", INK).attr("stroke-width", 1.5).attr("visibility", "hidden");
+    const tot = d3.sum(pts, (d) => d.sum), wvT = d3.sum(pts, (d) => d.wv);
+    svg.on("mousemove", (ev) => {
+      const [px, py] = d3.pointer(ev); const d = pts[del.find(px, py)];
+      if (!d || Math.hypot(x(d.wv) - px, y(d.mean) - py) > 24) { ring.attr("visibility", "hidden"); showTip(tip, null); return; }
+      ring.attr("cx", x(d.wv)).attr("cy", y(d.mean)).attr("visibility", "visible");
+      showTip(tip, `<b>${esc(d.name)}</b><span class="muted">${esc(d.code)}</span><br>Mean radiance: <span class="v">${fmtExact(d.mean)}</span> <span class="muted">${UNIT.mean}</span><br>
+        Total radiance: <span class="v">${fmtExact(d.sum)}</span> <span class="muted">(${pctS(d.sum / tot, 1)} of shown)</span><br>Valid pixels: <span class="v">${fmt(d.wv)}</span> <span class="muted">(${pctS(d.wv / wvT, 1)})</span>`, ev);
+    }).on("mouseleave", () => { ring.attr("visibility", "hidden"); showTip(tip, null); });
+  }
+  const left = units.length - pts.length;
+  $("d1Cap").innerHTML = `${grp ? `<span class="an-key"><i style="background:${C2}"></i>${esc(grpLabel)}</span> <span class="an-key"><i style="background:${C1}"></i>Other ${st.dIso === "ARE" ? "emirates" : "provinces"}</span> · ` : ""}
+    n = ${pts.length} provinces${left ? `; ${left} without a positive value left out` : ""}. Dashed diagonals join points of equal total radiance
+    (total = mean × valid pixels). Valid pixels are 15″ Black Marble pixels with a valid observation, weighted by coverage (about 0.2 km² each at the
+    equator, less towards the poles). Source: <code>adm1_wb_annual</code>.`;
+  const ok = units.filter((u) => u.sum != null && u.mean != null);
+  const tot = d3.sum(ok, (u) => u.sum), wvT = d3.sum(ok, (u) => u.wv || 0);
+  const rM = new Map([...ok].sort((a, b) => b.mean - a.mean).map((u, k) => [u.code, k + 1]));
+  const rows = [...ok].sort((a, b) => b.sum - a.sum).map((u, k) => ({ ...u, rS: k + 1, rM: rM.get(u.code), share: tot > 0 ? u.sum / tot : null, pshare: wvT > 0 ? u.wv / wvT : null }));
+  $("d2Title").textContent = `Rank by total and by mean, ${st.dYear}`;
+  $("d2").innerHTML = `<table><thead><tr><th>Province</th><th class="num">Total rank</th><th class="num">Mean rank</th><th class="num">Share of light</th><th class="num">Share of valid pixels</th><th class="num">Mean</th></tr></thead><tbody>${
+    rows.map((r) => `<tr${grp && grp.has(r.code) ? ' class="sel"' : ""}><td>${esc(r.name)}</td><td class="num">${r.rS}</td><td class="num">${r.rM}</td><td class="num">${pctS(r.share, 1)}</td><td class="num">${pctS(r.pshare, 1)}</td><td class="num">${fmtExact(r.mean)}</td></tr>`).join("")}</tbody></table>`;
+  $("d2Cap").textContent = `${ok.length} provinces with a valid observation, ordered by total radiance; shares are of the provinces listed. A province high on one rank and low on the other is where the choice of measure matters.`;
+  setExport("d", rows.map((r) => ({ iso3: st.dIso, year: st.dYear, adm1cd_c: r.code, name: r.name, ntl_sum: r.sum, ntl_mean: r.mean, w_valid: r.wv, w_total: r.wt, rank_total: r.rS, rank_mean: r.rM, share_of_total: r.share, share_of_valid_pixels: r.pshare })),
+    ["iso3", "year", "adm1cd_c", "name", "ntl_sum", "ntl_mean", "w_valid", "w_total", "rank_total", "rank_mean", "share_of_total", "share_of_valid_pixels"], `${st.dIso}_${st.dYear}_mean_vs_total.csv`);
+}
+
 // ================================================================ wiring
 function seg(id, attr, key, fn) {
   document.querySelectorAll(`#${id} [data-${attr}]`).forEach((b) => b.addEventListener("click", () => {
@@ -533,7 +672,7 @@ function cYears() {
 async function init() {
   try {
     const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
-    [S.nat, S.A, S.M, S.adm1, S.dose] = await Promise.all(["national", "module_a", "models", "adm1_annual", "dose_regions"].map((n) => get(`data/v2/analysis/${n}.json`)));
+    [S.nat, S.A, S.M, S.adm1, S.dose, S.mt] = await Promise.all(["national", "module_a", "models", "adm1_annual", "dose_regions", "mean_total"].map((n) => get(`data/v2/analysis/${n}.json`)));
   } catch (err) {
     console.error(err);
     document.querySelectorAll(".an-fig .chart, #cModels, #cCv").forEach((el) => empty(el, "The analysis data could not be loaded."));
@@ -571,12 +710,24 @@ async function init() {
   seg("cLevel", "l", "cL", () => { $("cCountryWrap").hidden = st.cL === "nat"; refreshCYear(); renderC(); });
   fillSelect($("c5Country"), names.filter(([iso]) => S.nat.economies[iso].pop.some((v) => v != null)), st.c5);
   $("c5Country").addEventListener("change", (e) => { st.c5 = e.target.value; renderC5(); });
+  // D
+  const dList = names.filter(([iso]) => (counts[iso] || 0) >= 2);
+  if (hash0.get("d") && counts[hash0.get("d")] >= 2) st.dIso = hash0.get("d");
+  fillSelect($("dCountry"), dList.map(([iso, n]) => [iso, `${n} (${counts[iso]})`]), st.dIso);
+  st.dYear = S.adm1.years.at(-2);   // default: the year before the last; any year can be chosen
+  fillSelect($("dYear"), S.adm1.years.map((y) => [y, y]), st.dYear);
+  $("dCountry").addEventListener("change", (e) => { st.dIso = e.target.value; history.replaceState(null, "", `#d=${st.dIso}`); renderD(); });
+  $("dYear").addEventListener("change", (e) => { st.dYear = +e.target.value; renderD(); });
+  document.querySelectorAll("#dExample [data-x]").forEach((b) => b.addEventListener("click", () => {
+    st.dIso = b.dataset.x; $("dCountry").value = st.dIso; history.replaceState(null, "", `#d=${st.dIso}`); renderD();
+  }));
   // exports
   document.querySelectorAll("[data-export]").forEach((b) => b.addEventListener("click", () => {
     const x = S.exp[b.dataset.export]; if (x && x.rows.length) downloadCsv(x.rows, x.cols, x.name);
   }));
-  renderA(); renderB(); renderC();
-  let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { renderA(); renderB(); renderC(); }, 200); });
+  renderA(); renderB(); renderC(); renderD();
+  let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { renderA(); renderB(); renderC(); renderD(); }, 200); });
   if (location.hash.startsWith("#b=")) $("subnational").scrollIntoView();
+  if (location.hash.startsWith("#d=") || location.hash === "#mean-total") $("mean-total").scrollIntoView();
 }
 init();

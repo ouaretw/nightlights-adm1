@@ -8,6 +8,10 @@ WB-GAD ADM2 polygons that its own source districts were located on by
 build_gadm.py (geom_ref 'ADM2:<code>'; methods code_name, name, adm1_as_current_adm2).
 That outline is, by construction, the area the unit's data were summed over.
 
+Since v4.0 districts that build_gadm.py left without a polygon are also located by
+exact, accent-insensitive name (display_match.py; e.g. France: Haute-Savoie, Savoie,
+Tarn). This is used for outlines only; the crosswalk file is not changed.
+
 Rules (no guessing):
   * a unit keeps its existing outline if it is 'matched_code_name' or
     'matched_name_renumbered';
@@ -31,6 +35,8 @@ import pandas as pd
 import numpy as np
 import shapely
 import shapely.geometry
+
+from display_match import exact_matches
 
 ROOT = Path(__file__).resolve().parents[1]
 XW = ROOT / "build" / "crosswalks"
@@ -62,6 +68,9 @@ def main():
     light = (pd.read_csv(ROOT / "raw" / "ntl_adm2_annual.csv", usecols=["ADM2CD_c", "year", "ntl_sum"])
              .query("year == 2020").set_index("ADM2CD_c").ntl_sum.clip(lower=0).fillna(0))
 
+    # display only: districts located by exact name (display_match.py); crosswalk file unchanged
+    exact = exact_matches(xw, gpd.read_parquet(ROOT / "raw" / "geo" / "wb_gad_adm2.parquet"))
+    xw.loc[xw.ADM2CD_c.isin(exact.index), "geom_ref"] = "ADM2:" + xw.ADM2CD_c.map(exact)
     xw["poly"] = xw.geom_ref.where(xw.geom_ref.str.startswith("ADM2:"), "").str[5:]
     owners = xw[xw.poly != ""].groupby("poly").WB_ADM1CD_c.nunique()
     ambiguous = set(owners[owners > 1].index)
@@ -129,7 +138,8 @@ def main():
                "units_total": len(audit), "countries_fully_mapped": int((mapped == 1).sum()),
                "countries_partly_mapped": int(((mapped > 0) & (mapped < 1)).sum()),
                "countries_unmapped": int((mapped == 0).sum()),
-               "ambiguous_adm2_polygons_not_used": len(ambiguous)}
+               "ambiguous_adm2_polygons_not_used": len(ambiguous),
+               "districts_located_by_exact_name_for_display": int(len(exact))}
     (XW / "geo_match_wb_adm1_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
 

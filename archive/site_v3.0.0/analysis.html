@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Economic analysis · Night Lights ADM1</title>
+<meta name="description" content="Exploratory analyses of nighttime lights with IMF country groups, WDI population and GDP, and DOSE regional GDP.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2311263B'/%3E%3Cpath d='M7 22l6-7 5 4 7-9' stroke='%23DCE6ED' stroke-width='1.6' fill='none'/%3E%3Ccircle cx='13' cy='15' r='2.4' fill='%23E5AD4E'/%3E%3Ccircle cx='25' cy='10' r='1.8' fill='%23E5AD4E'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/site.css">
+</head>
+<body class="page-analysis">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap bar">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#11263B"/><path d="M7 22l6-7 5 4 7-9" stroke="#DCE6ED" stroke-width="1.6" fill="none"/><circle cx="13" cy="15" r="2.4" fill="#E5AD4E"/><circle cx="25" cy="10" r="1.8" fill="#E5AD4E"/></svg>
+      <span>Night Lights ADM1</span><span class="ver">v3.0.0</span>
+    </a>
+    <button class="navtoggle" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" class="nav" aria-label="Main">
+      
+      <a href="explore.html" >Explore</a>
+      
+      <a href="analysis.html" aria-current="page">Economic Analysis</a>
+      
+      <a href="download.html" >Data &amp; Downloads</a>
+      
+      <a href="methods.html" >Methods</a>
+      
+      <a href="about.html" >About</a>
+      
+    </nav>
+  </div>
+</header>
+<main id="main">
+
+<div class="wrap page-head">
+  <h1>Economic analysis</h1>
+  <p>Three exploratory modules that put the nighttime-light panel next to documented economic data: the IMF World Economic Outlook
+    classification (April 2023), World Bank WDI population and GDP, and DOSE subnational GDP. Every chart is drawn from processed files
+    you can download; every estimate below was produced by <code>pipeline/build_analysis.py</code>. These are associations, not causal
+    effects, and nighttime radiance is not a measure of GDP.</p>
+  <nav class="small" aria-label="On this page">Modules: <a href="#development">A · Lights and development</a> ·
+    <a href="#subnational">B · Subnational disparities</a> · <a href="#population">C · Population versus development</a> ·
+    <a href="#an-sources">Sources and caveats</a></nav>
+</div>
+
+<div class="wrap">
+<!-- ============================================================ A -->
+<section class="section" aria-labelledby="development" style="padding-top:8px">
+  <div class="section-head">
+    <h2 id="development">A · Nighttime lights and economic development</h2>
+    <p>Countries · official annual composites · IMF WEO April 2023 groups · WDI GDP per capita</p>
+  </div>
+  <p class="serif an-q">To what extent do national nighttime-light statistics distinguish economies at different levels of development?
+    The IMF grouping is an analytical classification, not a continuous income measure, and lights do not determine it.</p>
+  <div class="an-ctl" role="group" aria-label="Module A controls">
+    <label class="field"><span class="label">Year</span><select id="aYear"></select></label>
+    <div class="field"><span class="label">Radiance measure</span>
+      <div class="seg" id="aMeasure" role="group" aria-label="Radiance measure">
+        <button type="button" data-m="mean" aria-pressed="true">Mean</button>
+        <button type="button" data-m="sum" aria-pressed="false">Total</button>
+        <button type="button" data-m="pc" aria-pressed="false">Per person</button>
+        <button type="button" data-m="pcnogf" aria-pressed="false">Per person, no flares</button>
+      </div></div>
+    <label class="field"><span class="label">Highlight a country</span>
+      <input id="aFind" type="search" list="aCountries" placeholder="Type a country…" autocomplete="off"><datalist id="aCountries"></datalist></label>
+  </div>
+  <p class="hint" id="aMeasureNote"></p>
+  <div class="grid2 an-grid">
+    <figure class="panel an-fig">
+      <div class="panel-head"><h3 id="a1Title">Radiance and GDP per capita</h3><button class="btn sm ghost" type="button" data-export="a1">Export CSV</button></div>
+      <div class="chart" id="a1" style="height:360px"></div>
+      <figcaption class="an-cap" id="a1Cap"></figcaption>
+    </figure>
+    <figure class="panel an-fig">
+      <div class="panel-head"><h3>Distribution by IMF group</h3><button class="btn sm ghost" type="button" data-export="a2">Export CSV</button></div>
+      <div class="chart" id="a2" style="height:300px"></div>
+      <div id="a2Stats" class="an-stats"></div>
+      <figcaption class="an-cap" id="a2Cap"></figcaption>
+    </figure>
+  </div>
+  <div class="grid2 an-grid">
+    <figure class="panel an-fig">
+      <div class="panel-head"><h3 id="a3Title">Country ranking</h3><button class="btn sm ghost" type="button" data-export="a3">Export CSV</button></div>
+      <div class="table-scroll datatable" id="a3" style="max-height:420px"></div>
+      <figcaption class="an-cap" id="a3Cap"></figcaption>
+    </figure>
+    <figure class="panel an-fig">
+      <div class="panel-head"><h3>Correlation with log GDP per capita</h3></div>
+      <div class="panel-pad" id="a4"></div>
+      <figcaption class="an-cap">Spearman rank correlation and Pearson correlation of logs, countries with positive radiance and WDI GDP per
+        capita (PPP, constant 2021 international $). Within-group correlations show how much lights still order economies once the
+        group is fixed. Median radiance is not shown: a national or provincial median cannot be derived from district summaries
+        (<a href="methods.html#median">why</a>).</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ B -->
+<section class="section" aria-labelledby="subnational">
+  <div class="section-head">
+    <h2 id="subnational">B · Subnational disparities</h2>
+    <p>ADM1 units of one country · China by default · any country can be chosen</p>
+  </div>
+  <p class="serif an-q">How unequal is nighttime light across a country's provinces, how has it changed, and how does it line up with
+    measured regional GDP and population where those exist? Provinces are compared with each other; none is labelled “advanced” on the
+    basis of radiance.</p>
+  <div class="an-ctl" role="group" aria-label="Module B controls">
+    <label class="field"><span class="label">Country</span><select id="bCountry"></select></label>
+    <label class="field"><span class="label">Year</span><select id="bYear"></select></label>
+    <div class="field"><span class="label">Measure</span>
+      <div class="seg" id="bMeasure" role="group" aria-label="Measure">
+        <button type="button" data-m="mean" aria-pressed="true">Mean</button>
+        <button type="button" data-m="sum" aria-pressed="false">Total</button>
+        <button type="button" data-m="share" aria-pressed="false">Share of national</button>
+      </div></div>
+  </div>
+  <div class="an-stats" id="bStats"></div>
+  <div class="grid2 an-grid">
+    <figure class="panel an-fig">
+      <div class="panel-head"><h3 id="b1Title">Province ranking</h3><button class="btn sm ghost" type="button" data-export="b1">Export CSV</button></div>
+      <div class="chart an-scroll" id="b1"></div>
+      <figcaption class="an-cap" id="b1Cap"></figcaption>
+    </figure>
+    <figure class="panel an-fig">
+      <div class="panel-head"><h3 id="b2Title">Change over time</h3><button class="btn sm ghost" type="button" data-export="b2">Export CSV</button></div>
+      <div class="chart" id="b2" style="height:340px"></div>
+      <figcaption class="an-cap" id="b2Cap"></figcaption>
+    </figure>
+  </div>
+  <figure class="panel an-fig" style="margin-top:20px">
+    <div class="panel-head"><h3 id="b3Title">Regional GDP, population and radiance</h3><button class="btn sm ghost" type="button" data-export="b3">Export CSV</button></div>
+    <div id="b3Body" class="an-b3"></div>
+    <figcaption class="an-cap" id="b3Cap"></figcaption>
+  </figure>
+</section>
+
+<!-- ============================================================ C -->
+<section class="section" aria-labelledby="population">
+  <div class="section-head">
+    <h2 id="population">C · Population versus economic development</h2>
+    <p>Countries (WDI) or regions (DOSE) · log scales · exploratory models</p>
+  </div>
+  <p class="serif an-q">Is total radiance jointly related to how many people live in a place and how productive they are? This is a
+    proposition raised in external feedback; the charts and models test it rather than assume it. Australia and India are marked as
+    illustrative cases.</p>
+  <div class="an-ctl" role="group" aria-label="Module C controls">
+    <div class="field"><span class="label">Units</span>
+      <div class="seg" id="cLevel" role="group" aria-label="Units">
+        <button type="button" data-l="nat" aria-pressed="true">Countries</button>
+        <button type="button" data-l="dose" aria-pressed="false">Regions (DOSE)</button>
+      </div></div>
+    <label class="field"><span class="label">Year</span><select id="cYear"></select></label>
+    <label class="field" id="cCountryWrap" hidden><span class="label">Regions of</span><select id="cCountry"></select></label>
+  </div>
+  <div class="an-quad">
+    <figure class="panel an-fig"><div class="panel-head"><h3>Total radiance vs population</h3><button class="btn sm ghost" type="button" data-export="c">Export CSV</button></div><div class="chart" id="c1" style="height:280px"></div><figcaption class="an-cap" id="c1Cap"></figcaption></figure>
+    <figure class="panel an-fig"><div class="panel-head"><h3 id="c2Title">Total radiance vs GDP</h3></div><div class="chart" id="c2" style="height:280px"></div><figcaption class="an-cap" id="c2Cap"></figcaption></figure>
+    <figure class="panel an-fig"><div class="panel-head"><h3 id="c3Title">Mean radiance vs GDP per capita</h3></div><div class="chart" id="c3" style="height:280px"></div><figcaption class="an-cap" id="c3Cap"></figcaption></figure>
+    <figure class="panel an-fig"><div class="panel-head"><h3 id="c4Title">Radiance per person vs GDP per capita</h3></div><div class="chart" id="c4" style="height:280px"></div><figcaption class="an-cap" id="c4Cap"></figcaption></figure>
+  </div>
+  <p class="hint" id="cNote"></p>
+
+  <div class="panel" style="margin-top:20px">
+    <div class="panel-head"><h3>Model: log(total radiance) ~ log(population) + log(GDP per capita)</h3></div>
+    <div class="panel-pad" id="cModels"></div>
+  </div>
+  <div class="panel" style="margin-top:20px">
+    <div class="panel-head"><h3>Out-of-sample prediction</h3></div>
+    <div class="panel-pad an-cv" id="cCv"></div>
+  </div>
+  <figure class="panel an-fig" style="margin-top:20px">
+    <div class="panel-head"><h3 id="c5Title">Over time: radiance, population and GDP</h3>
+      <label class="field an-inline"><span class="sr-only">Country</span><select id="c5Country"></select></label>
+      <button class="btn sm ghost" type="button" data-export="c5">Export CSV</button></div>
+    <div class="chart" id="c5" style="height:300px"></div>
+    <figcaption class="an-cap" id="c5Cap"></figcaption>
+  </figure>
+</section>
+
+<section class="section" aria-labelledby="an-sources">
+  <h2 id="an-sources">Sources and caveats</h2>
+  <div class="grid2">
+    <div>
+      <ul class="limits">
+        <li><b>Lights:</b> official annual Black Marble composites (World Bank Space2Stats 0066940) aggregated exactly from districts.
+          National values are sums over all ADM1 units of a code; China excludes the source's “Taiwan Sheng” unit, which is reported as
+          Taiwan to match the IMF and WDI economy definitions.</li>
+        <li><b>IMF:</b> World Economic Outlook, April 2023, Statistical Appendix, Tables B and E (41 advanced, 155 emerging market and
+          developing economies), parsed from the IMF PDF. Applied unchanged to every year.</li>
+        <li><b>WDI:</b> <code>SP.POP.TOTL</code>, <code>NY.GDP.PCAP.PP.KD</code>, <code>NY.GDP.MKTP.PP.KD</code> from the World Bank API
+          (retrieved <span id="wdiDate"></span>, CC BY 4.0).</li>
+        <li><b>DOSE V2.14</b> (Wenz et al. 2023, CC BY 4.0): regional population and gross regional product per capita (constant
+          2015 US$), 2012–2019 overlap; lights aggregated to each DOSE region from its own districts.</li>
+      </ul>
+    </div>
+    <div>
+      <ul class="limits">
+        <li><b>Radiance is not GDP.</b> It reflects lighting technology, settlement form, population, infrastructure and economic activity.</li>
+        <li><b>Mean radiance</b> averages over all land pixels, so large sparsely settled countries and provinces score low even when
+          their economies are large. <b>Total radiance</b> grows with population and area.</li>
+        <li><b>Gas flares</b> add light unrelated to settlement; the “no flares” measure removes 5 km buffers around flaring sites.</li>
+        <li><b>Missing economic data are left missing</b>; no GDP or population value is estimated. Logs are taken of positive values only,
+          and excluded observations are counted.</li>
+        <li><b>Dependence:</b> countries and regions are not independent draws. Standard errors are clustered and Moran's I of residuals is
+          reported; where it is significant, uncertainty is understated.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small">Files: <a href="data/v2/adm0/ntl_adm0_annual_econ.csv" download>national panel (CSV)</a> <span class="num">710.0 KB</span> · <a href="data/v2/adm0/ntl_adm0_annual_econ.parquet" download>Parquet</a> <span class="num">303.7 KB</span> · <a href="data/v2/adm0/ntl_adm0_annual_econ_dictionary.csv" download>columns</a> <span class="num">1.9 KB</span> · <a href="data/v2/analysis/imf_weo_2023apr_groups.csv" download>IMF groups</a> <span class="num">11.1 KB</span> · <a href="data/v2/analysis/models.json" download>model estimates (JSON)</a> <span class="num">26.8 KB</span></p>
+</section>
+</div>
+<div id="anTip" class="tooltip" hidden></div>
+
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <div>Night Lights ADM1 <span class="num">v3.0.0</span> · data built <span class="num">2026-11-20</span> ·
+      derived from World Bank Space2Stats (dataset 0066940) and NASA Black Marble.
+      Not an official World Bank or NASA product.</div>
+    <div><a href="https://github.com/ouaretw/nightlights-adm1">GitHub</a> ·
+      data <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · code MIT ·
+      <a href="docs.html#licences">licences</a> · <a href="docs.html#cite">cite</a></div>
+  </div>
+</footer>
+<script>
+  (function () {
+    var t = document.querySelector('.navtoggle'), nav = document.getElementById('nav');
+    if (!t) return;
+    t.addEventListener('click', function () { var o = nav.classList.toggle('open'); t.setAttribute('aria-expanded', o); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && nav.classList.contains('open')) { nav.classList.remove('open'); t.setAttribute('aria-expanded', 'false'); t.focus(); } });
+  })();
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var src = document.getElementById(b.dataset.copy); if (!src) return;
+      navigator.clipboard.writeText(src.innerText).then(function () { var o = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = o; }, 1400); },
+        function () { b.textContent = 'Select and copy'; });
+    });
+  });
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script type="module" src="assets/js/analysis.js"></script>
+
+</body>
+</html>

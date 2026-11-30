@@ -1,6 +1,8 @@
-# Validation report — Night Lights ADM1 v3.0.0 (2026-11-23)
+# Validation report — Night Lights ADM1 v4.0.0 (2026-11-30)
 
-v3.0.0 has the same data and analysis as v2.1.0; it adds password protection (A10).
+v4.0.0 keeps every published value of v3.0.0 (A9). It adds country-level products and pages, the
+mean-versus-total module, more map outlines and a fill for provinces without one (A11–A14), and
+keeps v3.0.0 and v2.0.0 reachable behind the login (A10).
 
 The report has two parts:
 
@@ -12,12 +14,14 @@ Every number in Part A is read from a file that the build writes:
 - `build/site/data/v2/validation.json`, written by `pipeline/validate.py`.
 - `validation_aggregation_rules.json`, written by `pipeline/qa/aggregation_rules_benchmark.py`.
 - `analysis/models.json` and `analysis/module_a.json`, written by `pipeline/build_analysis.py`.
+- `analysis/mean_total.json`, `adm0/ntl_adm0_monthly.*` and `crosswalks/geo_match_wb_adm1_summary.json`, written by
+  `pipeline/build_country_level.py` and `pipeline/build_adm1_from_districts.py` (new in 4.0).
 
 All published files carry SHA-256 checksums in `manifest.json`.
 
 ## A. Executed
 
-### A1. Automated test suite (`pytest tests`): 49 passed
+### A1. Automated test suite (`pytest tests`): 57 passed
 
 | File | Tests | What they check |
 |---|---|---|
@@ -25,6 +29,7 @@ All published files carry SHA-256 checksums in `manifest.json`.
 | `test_source_assumptions.py` | source facts S1–S7 | Grid completeness, with the one known missing row. The `sum/mean` identity. No-data encoded as 0. Quality shares sum to 1. Gas-flare count is national. |
 | `test_outputs.py` | built products | Unique keys. ADM2 → ADM1 parent consistency. Country totals reconcile. Manifest files exist and their hashes match. |
 | `test_analysis.py` (new in 2.1) | 15 | Listed below. |
+| `test_country_level.py` (new in 4.0) | 8 | Exact-name matching rules for outlines (accents, Nordic letters, unreadable characters, uniqueness, ambiguity). The monthly national rule reproduces the published annual national panel exactly. Monthly national sums equal the sum of the ADM1 rows, or NA when a unit with pixels has no valid data (4 countries, every month). The identity total = mean × valid pixels within the published rounding. The UAE and Indonesia example figures reproduce from the annual file. Every ADM1 unit is on the world map exactly once, as an outline or in a country's group of units without outline; France lacks only Clipperton Island; the group mean is Σ sum ÷ Σ weight. |
 
 `test_analysis.py` checks:
 
@@ -139,11 +144,12 @@ What the table shows:
 
 | Script | Result | Coverage |
 |---|---|---|
-| `tests/browser/check_explorer.py` | 47/47 | Map, selection, region details, all seven views, exports, filters, zero vs missing, GADM state, ADM2, keyboard. The first run failed at its first map load because the local test server dropped connections (`ConnectionResetError` in its log). The rerun passed 47/47. |
-| `tests/browser/check_pages.py` | 50/50 | Home map, including the new country view, per-person values and WDI tooltip. All 54 download-picker combinations; every local link HEAD 200. Internal links on 8 pages. No horizontal overflow at 1440/1024/768/390 px on 8 pages. Mobile toggles. No JS errors. |
+| `tests/browser/check_explorer.py` | 47/47 | Map, selection, region details, all seven views, exports, filters, zero vs missing, GADM state, ADM2, keyboard. In 4.0 the "units without outline" check uses Norway, because Ghana is now fully outlined. |
+| `tests/browser/check_pages.py` | 58/58 | Home map: opens on countries (4.0); province view, per-person values and WDI tooltip; provinces without outline painted by country (at least 30 countries), Norway's tooltip lists its provinces and their combined mean. All 54 download-picker combinations; every local link HEAD 200. Internal links on 9 pages. No horizontal overflow at 1440/1024/768/390 px on 9 pages. Mobile toggles. No JS errors. |
 | `tests/browser/check_analysis.py` | 43/43 | All charts drawn. Exported CSVs equal the panel files (mean and per-person values, ADM1 ranking). Rankings sorted. China shows 31 provinces with Taiwan separate. Countries without DOSE show a message and no estimate. DOSE region counts equal the panel. Australia has 8 regions. Model and cross-validation tables present. Mobile overflow. Explorer region context: rank, WDI, DOSE. |
+| `tests/browser/check_countries.py` (new in 4.0) | 26/26 | Countries page: every economy listed; sorting both ways; IMF filter (41 advanced); search; profile with three charts and links; year change; CSV export of the listed rows; monthly file links; deep link. Module D: seven emirates; text figures; equal-total guides; Abu Dhabi first by total and last by mean; Indonesia with six Java rows highlighted; any other country; year change; CSV export. About: hypotheses table marked proposed. No JS errors. |
 
-### A9. Files unchanged from v2.0.0
+### A9. Files unchanged from earlier versions
 
 The v2.0.0 and v2.1.0 manifests were compared:
 
@@ -151,7 +157,13 @@ The v2.0.0 and v2.1.0 manifests were compared:
 - Release-asset URLs still point to `releases/download/v2.0.0/` and are unchanged.
 - 11 files are new.
 
-### A10. Password protection (v3.0.0) — `tests/browser/check_secure.py`: 39/39
+v4.0.0 against v3.0.0 (git blob hashes of all 3,294 published v3.0.0 data files, `archive/site_v3.0.0_data_files.txt`):
+
+- 3,282 files are byte-identical; no file was removed; 6 files are new (the monthly national series and its dictionary, `mean_total.json`, `country_outlines.json`, `geo_match_wb_adm1_summary.json`).
+- 12 files changed, none of them a data value: 8 country outline files (`geo/adm1/` CZE, FRA, GHA, IRN, LVA, NAM, NOR, TUR), the two world-map display files, the outline audit `geo_match_wb_adm1.csv`, and `manifest.json`. In those 8 outline files no outline was removed; 26 were added and 8 redrawn from more of their districts.
+- Release files are unchanged; `RELEASE_VERSION` stays 2.0.0.
+
+### A10. Password protection — `tests/browser/check_secure.py`: 46/46 (v4.0.0 build, local and live)
 
 Run against the encrypted build served by `tests/browser/pages_server.py`, which, like GitHub Pages, answers missing paths with `404.html`.
 
@@ -159,7 +171,7 @@ Run against the encrypted build served by `tests/browser/pages_server.py`, which
 - Plain page and data paths are not served.
 - `.enc` files contain no readable page text or data.
 - `auth.json` holds only salts, the iteration count, the wrapped content keys and test values.
-- Data used by v2 is encrypted under the v2 key; v3-only files under the v3 key.
+- Data read by v2 is encrypted under the v2 key; files only v3 and v4 read under the other key.
 
 **Signing in:**
 - A deep link is redirected to sign-in, keeping its target page and `#hash`.
@@ -170,20 +182,56 @@ Run against the encrypted build served by `tests/browser/pages_server.py`, which
 - The explorer reads Parquet through the decrypting worker.
 - File size and SHA-256 after decryption equal `manifest.json`.
 - Byte-range requests return 206 with the correct bytes.
-- v3 home, analysis, download and about pages work, with no JS errors.
-- The version bar switches to v2.
-- The v2 explorer and home map work on the shared data; v2 pages read the v2.0.0 manifest; the v2 bar links back to v3.
-- Old addresses (`/explore.html#…`) reach v3.
+- v4 home (with the gap fill), countries, analysis (with module D), download and about pages work, with no JS errors.
+- The version bar links to v3 and v2; switching keeps the page where it exists, otherwise opens the home page.
+- v3 is the archived 3.0.0 site and reads its own copies of the files v4 changed (manifest 3.0.0; France with 16 outlines, against 22 in v4); its analysis page has no module D.
+- The v2 explorer and home map work on the shared data; v2 pages read the v2.0.0 manifest; the v2 bar links to v4 and v3.
+- Old addresses (`/explore.html#…`) reach v4.
 
 **After signing out:**
 - Pages require the password again.
 - Data requests are refused (401).
 
 **With the v2-only password:**
-- A v3 deep link opens the same page in v2, with its `#hash`; a v3-only page (analysis) opens the v2 home page; old addresses reach v2.
-- The version bar has no link to v3.
-- v3 pages, v3-only data files and the v3 manifest are refused (403); the v2.0.0 manifest and shared files decrypt with correct SHA-256.
+- A v4 deep link opens the same page in v2, with its `#hash`; a v3 address likewise; a page v2 does not have (countries) opens the v2 home page; old addresses reach v2.
+- The version bar has no link to v3 or v4.
+- v3 and v4 pages, data only they read, their manifests and v3's own copies are refused (403); the v2.0.0 manifest and outlines and the shared files decrypt with correct SHA-256.
 - No JS errors; after signing out, v2 requires the password again.
+
+### A11. Map outlines (4.0) — `crosswalks/geo_match_wb_adm1_summary.json`
+
+- Districts the crosswalk left without a polygon were matched to current World Bank districts by exact name after removing accents
+  and spelling out Nordic letters, with the current layer's unreadable characters (U+FFFD, e.g. `B\ufffdrum`) allowed to stand for one
+  letter; a match counts only if it is the only district of that name in the country and its polygon is not used by another district.
+  132 more districts were located (display only; the crosswalk file and all values are unchanged).
+- Provinces with an outline: 3,195 → 3,221 of 3,587. France: 16 → 22 of 23 (only Clipperton Island, no polygon in the source layer, remains).
+  Norway: 5 → 8 of 19; the rest predate the 2020 municipal and county reform, so their districts have no counterpart in today's layer.
+- Countries fully outlined: 200 of 240; partly: 30; not at all: 10.
+- The province map now paints the part of each of the 40 countries with units lacking an outline by the combined mean of those units
+  (Σ sum ÷ Σ valid weight, NA if one of them has no valid data), hatched; the tooltip lists the units. Checked by A1 and A8.
+
+### A12. National monthly series (4.0) — `adm0/ntl_adm0_monthly`
+
+- 40,487 economy-months, 241 economies, 2012-01 to 2025-12; national sums NA in 719 economy-months (a province with pixels has no valid observation).
+- The same function reproduces the published annual national panel exactly (A1), so annual and monthly national values follow one rule.
+- Monthly sums are lower bounds where districts lack valid data; `n_adm2_no_valid_data` and `coverage` are published with each row.
+
+### A13. Mean versus total (4.0) — `analysis/mean_total.json`
+
+Computed from `adm1_wb_annual` for every year 2012–2024 (figures on the page are read from this file):
+
+- United Arab Emirates, 2023: Abu Dhabi has the lowest mean of the 7 emirates (3.90 against Dubai's 26.8 nW·cm⁻²·sr⁻¹) and the largest
+  total (52% of the national total, from 84% of the valid pixels). Lowest mean and largest total in 13 of 13 years.
+- Indonesia, 2023: the six provinces on Java emit 56% of the national total from 7.2% of the valid pixels; their combined mean is 16.8 times
+  that of the other 32 provinces; they are the six brightest provinces by mean in 9 of 13 years; Java's share ranges 55–59%.
+- Population density is not tested: no ADM1 population is integrated (see B).
+
+### A14. Finding: rounding of published means (no change in 4.0)
+
+The published ADM1 files round `ntl_mean` to 6 decimals and `w_valid` to 3. For very dark or very small units this loses relative precision:
+3 unit-years have a positive total but a published mean of 0, and 483 of 45,200 positive unit-years have a mean below 1e-4 (two significant
+digits or fewer). The identity total = mean × valid weight holds within these rounding bounds (A1). The v4 pages compute means for module D
+as total ÷ valid weight to avoid the issue. Changing the rounding would change published values, so it is left for the next data release (B).
 
 ## B. Proposed, not completed
 
@@ -198,3 +246,6 @@ Run against the encrypted build served by `tests/browser/pages_server.py`, which
 7. **Sensitivity to coverage.** Exclude low-coverage unit-years from Module C, and drop gas-flare-dominated countries entirely.
 8. **NOAA-20/21 continuation** after the end of Suomi NPP, including a cross-sensor overlap test.
 9. **Downloaded-file vs chart consistency** for every country and measure. Section A8 checks a sample.
+10. **ADM1 population** (WorldPop or GHSL; CC BY 4.0) to give per-person radiance below the country level and to test density examples such as Java directly (country-level per-person values use WDI).
+11. **Significant-digit rounding** of `ntl_mean` and `w_valid` in the next data release (A14).
+12. **Outlines for reorganised countries** (Norway, Latvia, Viet Nam, Malta, Seychelles, Iceland): needs openly licensed historical boundaries matching the source vintage; until then these provinces are shown by their country (A11).

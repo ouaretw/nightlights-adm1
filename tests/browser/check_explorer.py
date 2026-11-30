@@ -5,7 +5,7 @@ import os; os.makedirs("shots", exist_ok=True)
 import time, json
 from cdp import Browser
 B = "http://localhost:8766/explore.html"
-b = Browser(9334); b.viewport(1440, 1000)
+b = Browser(int(os.environ.get("NL_CDP_PORT", "9334"))); b.viewport(1440, 1000)
 R = []
 def check(name, cond, detail=""):
     R.append((name, bool(cond), detail)); print(("PASS " if cond else "FAIL ") + name, detail)
@@ -86,7 +86,7 @@ b.shot("shots/explore_ken_adm2.png")
 check("IND afm table", load("c=IND&l=adm1&s=wb&f=annual_from_monthly&v=table", "document.querySelectorAll('#table tbody tr').length>0"))
 b.js("document.querySelector('[data-view=change]').click()"); time.sleep(0.5)
 check("change refuses non-official annual", "official annual" in b.js("document.getElementById('empty').textContent"))
-check("GHA map", load("c=GHA&l=adm1&s=wb&f=annual&v=map"))
+check("NOR map (v4: Ghana is now fully outlined; Norway still has provinces without outline)", load("c=NOR&l=adm1&s=wb&f=annual&v=map"))
 check("units without outline listed", "no outline" in (b.js("document.getElementById('notDrawn').textContent") or ""), b.js("document.getElementById('notDrawn').textContent.slice(0,90)"))
 load("c=DZA&l=adm1&s=wb&f=annual&v=table", "document.querySelectorAll('#table tbody tr').length>0")
 k = b.js("(()=>{const tr=[...document.querySelectorAll('#table tbody tr')].find(t=>!t.classList.contains('sel'));tr.focus();tr.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return tr.dataset.k})()"); time.sleep(0.5)

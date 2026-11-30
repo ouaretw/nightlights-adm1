@@ -9,3 +9,6 @@ tests/browser/results_*.json
 tests/browser/ext_*.json
 tests/browser/release_links.json
 secrets/
+
+# archived versions' own data copies: data stay behind the login (regenerate from the version tag if lost)
+archive/data_v*/

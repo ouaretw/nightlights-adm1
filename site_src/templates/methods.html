@@ -57,9 +57,17 @@
       between. A World Bank ADM1 unit is therefore drawn with today's outline only when code and name agree. Otherwise its outline is rebuilt as the union of
       the current ADM2 polygons that its own source districts were matched to — by construction, the area its values were summed over — never using a polygon
       claimed by two provinces and never overlapping an outline already drawn; it is flagged approximate when some districts could not be matched. Units with
-      neither are not drawn and are listed below each map; their data are complete in every file. The status of every unit is in
+      neither are not drawn; their data are complete in every file. The status of every unit is in
       <a href="data/v2/crosswalks/geo_match_wb_adm1.csv">geo_match_wb_adm1.csv</a>. ADM2 maps draw a district only when its code and name match today's layer.
       Map outlines are simplified for display and must not be used for spatial analysis.</p>
+    <p>Since v4.0, districts the crosswalk left without a polygon are also located when their name is identical to exactly one current district of the
+      same country after removing accents and spelling out Nordic letters (ae, oe, aa; the current layer stores some of these letters as an unreadable
+      character, which is then allowed to match one of them). This places {{ outl.districts_located_by_exact_name_for_display }} more districts
+      (for example Haute-Savoie, Savoie and Tarn, which completes France) and is used for outlines only; the crosswalk and all values are unchanged.
+      {{ "{:,}".format(outl.units_with_outline) }} of {{ "{:,}".format(outl.units_total) }} provinces now have an outline. Most of the rest belong to countries
+      that redrew their provinces or merged their districts after the source boundaries (for example Norway's 2020 reform, Latvia's 2021 reform, Viet Nam and Malta).
+      So that no country is left blank, the province map paints the part of such a country not covered by outlines with the combined mean radiance of its
+      provinces without outline (sum of their sums ÷ sum of their valid-pixel weights, exact), hatched, and the tooltip lists each of them.</p>
   </section>
 
   <section class="section" id="validation">

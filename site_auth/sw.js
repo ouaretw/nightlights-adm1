@@ -1,12 +1,15 @@
-// Night Lights ADM1 - decrypting service worker (build __BUILD__).
+// Night Lights ADM1 - decrypting service worker.
 // Every page and data file of the site is stored encrypted (AES-256-GCM) as <path>.enc, under
-// one of two content keys named in the file header: "2" (v2 pages and the data v2 uses) or
-// "3" (v3 pages and v3-only data). After sign-in, login.js stores the keys the password
+// one of two content keys named in the file header: "2" (v2 pages and the data v2 reads) or
+// "3" (all other versions and their data). After sign-in, login.js stores the keys the password
 // unlocked in IndexedDB; this worker reads them, fetches <path>.enc, decrypts it and answers
 // the original request, including HEAD and byte-range requests (used by the Parquet reader).
-// Without a key nothing is decrypted; a v2-only sign-in is sent from v3 addresses to v2.
+// Without a key nothing is decrypted; a sign-in without a version's key is sent to FALLBACK.
+const BUILD = "__BUILD__";
 const BASE = new URL("./", self.location).pathname;
-const V2_OWN = new Set(["__V2_OWN__"]);   // data files for which v2 has its own (v2.0.0) copy
+const OWN = Object.fromEntries(Object.entries({"__OWN__": 0}).map(([v, f]) => [v, new Set(f)]));   // archived versions' own copies of data files
+const VKEYS = {"__VKEYS__": 0};    // version -> content key it needs
+const FALLBACK = "__FALLBACK__";   // version every sign-in can read
 const TYPES = {
   html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8",
   json: "application/json; charset=utf-8", geojson: "application/geo+json", csv: "text/csv; charset=utf-8",
@@ -49,12 +52,12 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("message", (e) => { if (e.data === "reset") reset(); });
 
-// v2/... and v3/... are the two site versions; both read the shared data/ folder, except
-// for the few files v2 keeps its own copy of (V2_OWN).
+// vN/... are the site versions; all read the shared data/ folder, except for the files an
+// archived version keeps its own copy of (OWN).
 function encPath(rel) {
-  const m = rel.match(/^(v[23])\/data\/(.+)$/);
-  if (m) return m[1] === "v2" && V2_OWN.has("data/" + m[2]) ? rel + ".enc" : "data/" + m[2] + ".enc";
-  if (/^(v[23]|data)\//.test(rel)) return rel + ".enc";
+  const m = rel.match(/^(v[0-9]+)\/data\/(.+)$/);
+  if (m) return OWN[m[1]] && OWN[m[1]].has("data/" + m[2]) ? rel + ".enc" : "data/" + m[2] + ".enc";
+  if (/^(v[0-9]+|data)\//.test(rel)) return rel + ".enc";
   return null;
 }
 
@@ -63,7 +66,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
   let rel = decodeURIComponent(url.pathname.slice(BASE.length));
   if (rel === "__access.json") { e.respondWith(access()); return; }
-  if (rel === "v2" || rel === "v3") rel += "/";
+  if (/^v[0-9]+$/.test(rel)) rel += "/";
   if (rel.endsWith("/")) rel += "index.html";
   const enc = encPath(rel);
   if (!enc) return;                                   // public file (sign-in page etc.)
@@ -72,7 +75,8 @@ self.addEventListener("fetch", (e) => {
 
 async function access() {
   const k = (await getKeys()) || {};
-  return new Response(JSON.stringify({ signed_in: !!Object.keys(k).length, v2: !!k["2"], v3: !!k["3"] }),
+  const versions = Object.fromEntries(Object.entries(VKEYS).map(([v, key]) => [v, !!k[key]]));
+  return new Response(JSON.stringify({ signed_in: !!Object.keys(k).length, keys: Object.keys(k), build: BUILD, ...versions }),
     { headers: { "Content-Type": TYPES.json, "Cache-Control": "no-store" } });
 }
 
@@ -106,12 +110,14 @@ async function serve(req, rel, search, enc) {
   const nav = req.mode === "navigate";
   const keys = await getKeys();
   if (!keys) return nav ? toLogin(rel, search) : new Response("Sign-in required", { status: 401 });
-  const home = keys["3"] ? "v3/index.html" : "v2/index.html";
-  // v2-only sign-in: v3 addresses open the same page in v2 (or the v2 home page)
-  if (nav && rel.startsWith("v3/") && !keys["3"]) {
-    const v2 = "v2/" + rel.slice(3);
-    const ok = (await fetch(BASE + v2 + ".enc", { method: "HEAD" }).catch(() => ({ ok: false }))).ok;
-    return Response.redirect(BASE + (ok ? v2 + search : "v2/index.html"), 302);
+  const newest = Object.keys(VKEYS).filter((v) => keys[VKEYS[v]]).sort((a, b) => +b.slice(1) - +a.slice(1))[0] || FALLBACK;
+  const home = `${newest}/index.html`;
+  // a version this sign-in cannot read: open the same page in FALLBACK (or its home page)
+  const ver = rel.split("/")[0];
+  if (nav && VKEYS[ver] && !keys[VKEYS[ver]]) {
+    const alt = FALLBACK + rel.slice(ver.length);
+    const ok = (await fetch(BASE + alt + ".enc", { method: "HEAD" }).catch(() => ({ ok: false }))).ok;
+    return Response.redirect(BASE + (ok ? alt + search : `${FALLBACK}/index.html`), 302);
   }
   const p = await plain(enc, keys);
   if (p.status === 401) {

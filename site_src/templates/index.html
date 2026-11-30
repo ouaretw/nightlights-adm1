@@ -8,6 +8,7 @@
       documented rules and ready to merge with economic data.</p>
     <div class="btn-row">
       <a class="btn" href="explore.html">Explore the map</a>
+      <a class="btn secondary" href="countries.html">Countries</a>
       <a class="btn secondary" href="analysis.html">Economic analysis</a>
       <a class="btn secondary" href="download.html">Data &amp; downloads</a>
     </div>
@@ -17,16 +18,16 @@
 <section class="wrap" aria-labelledby="wmTitle">
   <figure class="panel wm" style="margin:0">
     <div class="wm-bar">
-      <h2 id="wmTitle">Mean radiance by province (ADM1)</h2>
+      <h2 id="wmTitle">Mean radiance by country (ADM0)</h2>
       <div class="wm-ctl">
         <div class="seg" role="group" aria-label="Level" style="min-width:170px">
-          <button type="button" data-wl="adm0" aria-pressed="false">Countries</button>
-          <button type="button" data-wl="adm1" aria-pressed="true">Provinces</button>
+          <button type="button" data-wl="adm0" aria-pressed="true">Countries</button>
+          <button type="button" data-wl="adm1" aria-pressed="false">Provinces</button>
         </div>
         <div class="seg" role="group" aria-label="Indicator" style="min-width:300px">
           <button type="button" data-wm="mean" aria-pressed="true">Mean</button>
           <button type="button" data-wm="sum" aria-pressed="false">Total</button>
-          <button type="button" data-wm="pc" aria-pressed="false" disabled title="Countries only (WDI population)">Per person</button>
+          <button type="button" data-wm="pc" aria-pressed="false">Per person</button>
         </div>
         <label class="yearctl">Year <output id="wmYearOut" aria-hidden="true">{{ meta.coverage.years_official_annual[1] }}</output>
           <input id="wmYear" type="range" min="0" max="12" step="1" value="12" aria-label="Map year"></label>
@@ -41,8 +42,9 @@
       <a id="wmOpen" class="btn sm secondary" hidden style="align-self:flex-start"></a>
       <figcaption class="caption">Official annual Black Marble composites aggregated exactly to World Bank ADM1 units
         (<code>adm1_wb_annual</code>) and, for the country view, summed to national totals (<code>ntl_adm0_annual_econ</code>; per person: WDI population). <span id="wmCount"></span> provinces have an outline: today's World Bank outline where code and
-        name agree, otherwise the union of the province's own districts. The remainder could not be matched to a boundary safely and are
-        hatched; their data are in every download (<a href="methods.html#outlines">map outlines</a>). Hover for values, click to open a
+        name agree, otherwise the union of the province's own districts. Where provinces could not be matched to a boundary safely (mostly
+        countries that redrew their provinces after the source boundaries, e.g. Norway in 2020), the rest of the country is shown with the
+        combined mean of those provinces, hatched; hover lists them. Their data are in every download (<a href="methods.html#outlines">map outlines</a>). Hover for values, click to open a
         province in the explorer; drag to pan, use the buttons or Ctrl + scroll to zoom. Boundaries: World Bank Official Boundaries
         (CC BY 4.0); they do not imply any judgement on the legal status of any territory.</figcaption>
     </div>

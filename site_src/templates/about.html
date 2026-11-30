@@ -6,7 +6,7 @@
     a documented panel for states, provinces and districts, the code that builds it, and a small set of exploratory analyses.</p>
   <nav class="small" aria-label="On this page">On this page: <a href="#purpose">Purpose</a> · <a href="#contribution">What it adds</a> ·
     <a href="#people">Contributors</a> · <a href="#open">Open data and licences</a> · <a href="#status">Project status</a> ·
-    <a href="#future">Future indicators</a></nav>
+    <a href="#future">Future indicators</a> · <a href="#hypotheses">Hypotheses to test</a></nav>
 </div>
 <div class="wrap prose-wrap">
 <section class="section" style="padding-top:8px" aria-labelledby="purpose">
@@ -83,7 +83,7 @@
   <h2 id="status">Project status</h2>
   <dl class="kv" style="max-width:820px">
     <dt>Site version</dt><dd>v{{ meta.version }} · data built {{ meta.built }}</dd>
-    <dt>Access</dt><dd class="text">Password-protected since v3.0 (pages and data files are encrypted). The previous public version is kept, also behind the login, at <a href="../v2/index.html">v2</a>.</dd>
+    <dt>Access</dt><dd class="text">Password-protected since v3.0 (pages and data files are encrypted). Earlier versions are kept, also behind the login: <a href="../v3/index.html">v3</a> (2026-11-23) and <a href="../v2/index.html">v2</a> (2026-11-21).</dd>
     <dt>Release files</dt><dd class="text">Large files are assets of the GitHub release <code>v{{ release_version }}</code>; every link is generated from <code>manifest.json</code></dd>
     <dt>Source series</dt><dd class="text">Suomi NPP stopped delivering observations on 2 November 2026; continuing the series needs NOAA-20/21 products the source does not use</dd>
     <dt>Collection</dt><dd class="text">The source does not state which Black Marble collection (C1 or C2) it uses; not yet confirmed with the World Bank</dd>
@@ -120,6 +120,34 @@
     </tbody></table></div>
   <p class="small">Resolutions and periods are as documented by the providers at the links above and should be re-checked at ingestion.
     Modelled population products partly use nighttime lights as an input, so they cannot serve as independent validation of lights.</p>
+
+  <h3 id="hypotheses" style="margin-top:22px">Hypotheses to test first <span class="tag planned">proposed · not tested</span></h3>
+  <p class="serif">An indicator is worth adding when it tells a consistent story: a socio-economic hypothesis that can be tested against
+    independent data, and an audience for the answer. As with nighttime lights, each would be tested first across countries, where
+    comparable economic data exist, and then replicated within countries at ADM1 and ADM2 where regional data allow. Each also has a
+    total and a mean, with the same identity as lights (total = mean × pixels), so the distinction shown in
+    <a href="analysis.html#mean-total">mean versus total</a> applies to every one of them.</p>
+  <div class="table-scroll"><table class="indicators">
+    <thead><tr><th>Indicator</th><th>Mean measures · total measures</th><th>Hypothesis</th><th>Country-level test</th><th>Subnational replication</th></tr></thead>
+    <tbody>
+      <tr><td>NDVI, growing season, cropland mask</td><td>Greenness per cropland pixel · greenness × cropland area</td>
+        <td>Total cropland NDVI tracks agricultural output; mean NDVI tracks yield</td>
+        <td>FAOSTAT crop production and yields, and agricultural value added (WDI), by year</td><td>National agricultural statistics by province, where published</td></tr>
+      <tr><td>NDVI anomaly (against the 2001–2020 normal)</td><td>Average departure · not additive in a useful way</td>
+        <td>Negative anomalies precede lower agricultural growth and food-price rises</td>
+        <td>Agricultural value-added growth; food CPI</td><td>Regional prices and harvest statistics</td></tr>
+      <tr><td>Land surface temperature, night</td><td>Average night-time warmth · not meaningful as a sum</td>
+        <td>Urban heat rises with built-up density and nighttime radiance</td>
+        <td>Urban share of population (WDI); lights</td><td>City and district level, with built-up surface</td></tr>
+      <tr><td>Built-up surface (GHSL)</td><td>Share of land built up · built-up area</td>
+        <td>Radiance per built-up km² separates lighting intensity from settlement extent</td>
+        <td>GDP and population (WDI)</td><td>DOSE regional GDP</td></tr>
+      <tr><td>Population (WorldPop or GHSL)</td><td>Density · population</td>
+        <td>Per-person radiance at ADM1 ranks provinces like regional GDP per capita</td>
+        <td>Compare with WDI population totals</td><td>DOSE population and GDP; tests density examples such as Java</td></tr>
+    </tbody></table></div>
+  <p class="small">None of these has been processed or tested; the table records what would be tested and against what. A hypothesis that
+    fails at the country level is reported as such rather than dropped.</p>
 </section>
 </div>
 {% endblock %}

@@ -10,7 +10,14 @@ Outputs:
                                                (0.05 deg; islands < 0.01 deg2 dropped unless they are
                                                a unit's largest part). Display only.
   build/site/data/geo/world_adm1_values.json  per-unit annual mean radiance and sum of lights for
-                                               the units that have an outline (display copy)
+                                               the units that have an outline (display copy), and
+                                               ('unmapped', since v4.0) per country the units WITHOUT
+                                               an outline with their values and their combined
+                                               mean (sum of sums / sum of valid weights; NA if any
+                                               of them has no valid observation). The home map
+                                               paints the country area not covered by outlines
+                                               with that combined mean (hatched), so no country
+                                               is left blank.
 
 Values are copied from the published annual file, unchanged except for rounding to
 4 significant digits for display; nothing is interpolated.
@@ -87,10 +94,25 @@ def main():
              for c, i, g in zip(world.code, world.iso, world.geometry)]
     out_geo.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")), encoding="utf-8")
 
-    d = pd.read_parquet(DATA / "adm1_wb" / "adm1_wb_annual_global.parquet",
-                        columns=["ISO_A3", "NAM_0", "ADM1CD_c", "NAM_1", "year", "ntl_mean", "ntl_sum", "coverage"])
-    years = sorted(int(y) for y in d.year.unique())
-    d = d[d.ADM1CD_c.isin(set(world.code))]
+    full = pd.read_parquet(DATA / "adm1_wb" / "adm1_wb_annual_global.parquet",
+                           columns=["ISO_A3", "NAM_0", "ADM1CD_c", "NAM_1", "year", "ntl_mean", "ntl_sum", "coverage", "w_valid", "w_total"])
+    years = sorted(int(y) for y in full.year.unique())
+    d = full[full.ADM1CD_c.isin(set(world.code))]
+    rest = full[~full.ADM1CD_c.isin(set(world.code))]
+    unmapped = {}
+    for iso, gi in rest.groupby("ISO_A3"):
+        lst = []
+        for code, g in gi.groupby("ADM1CD_c"):
+            g = g.set_index("year").reindex(years)
+            lst.append({"code": code, "name": g.dropna(subset=["NAM_1"]).NAM_1.iloc[0],
+                        "mean": [sig(v) for v in g.ntl_mean], "sum": [sig(v) for v in g.ntl_sum]})
+        by = gi.groupby("year")
+        nopix = gi.ntl_sum.isna() & (gi.w_total.fillna(0) == 0)
+        miss = (gi.ntl_sum.isna() & ~nopix).groupby(gi.year).any().reindex(years, fill_value=True)
+        s = by.ntl_sum.sum(min_count=1).reindex(years); w = by.w_valid.sum().reindex(years)
+        mean = [None if miss[y] or not (w[y] > 0) else sig(s[y] / w[y]) for y in years]
+        unmapped[iso] = {"units": sorted(lst, key=lambda x: x["name"]), "mean": mean,
+                         "sum": [None if miss[y] else sig(s[y]) for y in years]}
     units = {}
     for code, g in d.groupby("ADM1CD_c"):
         g = g.set_index("year").reindex(years)
@@ -102,7 +124,7 @@ def main():
            "years": years, "n_units_mapped": len(units),
            "n_units_total": int(pd.read_parquet(DATA / "adm1_wb" / "adm1_wb_annual_global.parquet",
                                                 columns=["ADM1CD_c"]).ADM1CD_c.nunique()),
-           "units": units}
+           "units": units, "unmapped": unmapped}
     out_val = GEO / "world_adm1_values.json"
     out_val.write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     print(f"{len(world)} outlines -> {out_geo.stat().st_size / 1e6:.2f} MB; "

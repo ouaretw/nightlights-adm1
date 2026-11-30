@@ -83,6 +83,8 @@ export function addPatterns(svg) {
   hatch("hatch-unmatched", "#EEF2F5", "#A9B7C3", 4, 45);
   hatch("hatch-ndlsa", "#FFFFFF", "#8C9BA8", 3, 45);
   hatch("hatch-filtered", "#FFFFFF", "#6FA9B5", 4.5, -45);
+  // drawn over a colour fill: marks an area shown with a group value (provinces without outline)
+  hatch("hatch-group", "none", "rgba(255,255,255,.75)", 4, -45);
 }
 
 /** Zoom/pan with explicit controls. Plain wheel scrolls the page; Ctrl/⌘+wheel or pinch zooms. */

@@ -13,8 +13,15 @@ available through their git tag and GitHub release.
 4. **Version.** Bump `VERSION` in `pipeline/build_v2.py`. Bump `RELEASE_VERSION` only when the files in `build/release/` change; it names the release that holds them. Then add a changelog entry in `site_src/build_site.py` and
    `CITATION.cff`, and commit. Then tag: `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z`.
 5. **Publish the site and data:** `python scripts/build_secure_site.py && bash scripts/publish_pages.sh`. This force-pushes the
-   encrypted build to the orphan `gh-pages` branch (see `docs/ACCESS.md`). To keep the previous site version reachable, copy its
-   pages into `archive/site_vX.Y.Z/` and add it to `scripts/build_secure_site.py`, as was done for v2.0.0.
+   encrypted build to the orphan `gh-pages` branch (see `docs/ACCESS.md`). To keep the previous site version reachable,
+   **before rebuilding anything**:
+   - copy its pages (build/site without `data/`) to `archive/site_vX.Y.Z/` and its `data/v2/manifest.json` to `manifest_vX.Y.Z.json` there;
+   - write `archive/site_vX.Y.Z_data_files.txt` (git blob hash and path of every file under `build/site/data/`);
+   - keep a local copy of `build/site/data/`; after the new build, copy every file whose hash changed into `archive/data_vX.Y.Z/`
+     and add that folder to `stores()` in `scripts/build_secure_site.py` (the folder is git-ignored: data stay behind the
+     login; keep a backup, or regenerate it by checking out the version's tag and re-running the build);
+   - add the version to `VERSIONS` there and set `CURRENT`. The build refuses to run if an archived version's file cannot be found.
+   This was done for v2.0.0 (at 3.0) and v3.0.0 (at 4.0).
    GitHub Pages must be set to *Deploy from a branch → gh-pages / (root)*.
 6. **Release assets.** Create the GitHub release for the tag and upload every file in `build/release/`, either in the
    web UI or with `gh release create vX.Y.Z build/release/*`. The download page links to

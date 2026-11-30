@@ -1,4 +1,4 @@
-# Methods — Night Lights ADM1 v2.1.0
+# Methods — Night Lights ADM1 v4.0.0
 
 This file is the methods summary. Column-level detail is in `docs/DATA_DESCRIPTOR.md` and `data/v2/data_dictionary.csv`. Validation results are in `docs/VALIDATION_REPORT.md`.
 
@@ -40,9 +40,11 @@ Notes on missing and dark data:
 - **World Bank ADM1 (`adm1_wb`).** A strict group-by of districts on the source's `ADM1CD_c`, so it is exact. The source uses an older World Bank boundary vintage.
 - **GADM 4.1 ADM1 (`adm1_gadm41`).** Each district is assigned whole to the GADM 4.1 unit it overlaps most, using a layered crosswalk (code and name, then geometry). Every unit is graded `high`, `medium` or `low`. Absorbed units are flagged. GADM geometries are never redistributed.
 - **Map outlines (display only).** A unit keeps today's World Bank outline where its code and name still agree. Otherwise its outline is the union of the current district polygons its own districts were matched to. Ambiguous polygons are never used.
+  - Since 4.0 (`pipeline/display_match.py`), districts the crosswalk left without a polygon are also matched by exact name after removing accents and spelling out Nordic letters; the current layer's unreadable characters may stand for one letter; the match must be unique in the country and the polygon unused. Outlines only; the crosswalk and values are unchanged. France is now complete except Clipperton Island.
+  - Units still without an outline (mostly countries that reorganised after the source vintage, such as Norway in 2020) are shown on the province map by the combined mean of those units (Σ sum ÷ Σ `w_valid`), hatched, so no country is blank.
 - **DOSE regions.** DOSE regions are linked to source districts by GADM ID with a name check, by DOSE's own polygons, or by a unique near-exact name. Every link records its method, and unlinked regions are listed, not guessed.
 
-## 4. National panel (ADM0, new in 2.1; `pipeline/build_analysis.py`)
+## 4. National panel (ADM0; annual since 2.1, `pipeline/build_analysis.py`; monthly since 4.0, `pipeline/build_country_level.py`)
 
 - **Sums and means.** National sums are the sums of the ADM1 sums. The national mean is Σ sum ÷ Σ `w_valid`.
 - **When the national value is missing.** If any unit that contains pixels lacks valid data in a year, the national value is NA. A partial total is never published.
@@ -54,6 +56,8 @@ Notes on missing and dark data:
   - **IMF:** WEO April 2023 Statistical Appendix, Tables B and E. Names are parsed from the PDF, the counts 41/155 and the regional counts are asserted, and names are matched to ISO3 through the World Bank country list plus an explicit table. The build fails if any name is unmatched.
   - **WDI:** `SP.POP.TOTL`, `NY.GDP.PCAP.PP.KD`, `NY.GDP.MKTP.PP.KD`, `NY.GDP.PCAP.KD`.
 - **Per person.** Per-person radiance is `ntl_sum / pop`. It is never computed where WDI does not report population.
+- **Monthly (4.0).** `ntl_adm0_monthly` applies the same function to the ADM1 monthly rows (a test shows it reproduces the annual panel exactly). Monthly sums are lower bounds where districts lack valid observations; `coverage` and `n_adm2_no_valid_data` are published per row. No economic variables are attached to the monthly file.
+- **Why start at the country level.** Comparable social and economic data exist for almost every country, so a relationship is tested first across countries (Countries page, Module A) and then replicated within countries where regional data exist (Modules B–D).
 
 ## 5. Economic analysis
 
@@ -86,6 +90,14 @@ Only positive values are used. The IMF grouping is a single vintage (April 2023)
   - DOSE regions: leave one country out, and train 2012–2016 / test 2017–2019.
   - Results are reported as RMSE in log points against a training-mean baseline.
 - **No circularity.** No GDP is distributed to units using lights.
+
+### Module D — mean versus total (4.0)
+
+For every unit, total = mean × valid weight (the source's mean is coverage-weighted), so the two measures differ only by size. Module D plots
+mean against valid weight on log scales, where units of equal total lie on a diagonal, and ranks units by both. Worked examples are computed
+for every year by `build_country_level.py`: the United Arab Emirates (Abu Dhabi: lowest mean, largest total in every year) and Indonesia (the
+six provinces on Java: 55–59% of the national total from about 7% of the valid pixels). Population density is not tested, because no ADM1
+population is integrated. Means in the module are computed as total ÷ valid weight, which avoids the 6-decimal rounding of very small published means.
 
 ## 6. Limitations
 

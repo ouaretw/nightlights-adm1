@@ -19,7 +19,7 @@ ROOT = SRC.parent
 SITE = ROOT / "build" / "site"
 DATA = SITE / "data" / "v2"
 
-NAV = [("explore.html", "Explore", "explore"), ("analysis.html", "Economic Analysis", "analysis"),
+NAV = [("explore.html", "Explore", "explore"), ("countries.html", "Countries", "countries"), ("analysis.html", "Economic Analysis", "analysis"),
        ("download.html", "Data & Downloads", "download"), ("methods.html", "Methods", "methods"), ("about.html", "About", "about")]
 # pages that live under a navigation section (URLs kept stable)
 NAV_ACTIVE = {"integration": "download", "docs": "download"}
@@ -34,6 +34,12 @@ LINK_MEANING = {
     "unlinked": "no reliable link; left out rather than guessed",
 }
 CHANGELOG = [
+    {"version": "4.0.0", "date": "2026-11-30", "text": "Country level first: Countries page (every economy with total, mean and per-person radiance, "
+     "population, GDP and IMF group; country profiles) and a monthly national series (ntl_adm0_monthly); the home map opens on countries. "
+     "Economic Analysis module D, mean versus total (worked examples: United Arab Emirates, Indonesia). More province outlines "
+     "(exact-name matching of districts; France complete) and no blank countries on the province map (provinces without an outline shown "
+     "with their combined mean). Indicator roadmap beyond nighttime lights (proposed, not processed). v3.0.0 kept at /v3/. "
+     "Published data values unchanged; release files unchanged (v2.0.0 assets)."},
     {"version": "3.0.0", "date": "2026-11-23", "text": "Access restricted: the site and its data files are encrypted and opened with a shared password. "
      "Content as 2.1.0 (Economic Analysis, national panel). The previous site (2.0.0) is kept at /v2/. Release files unchanged (v2.0.0 assets)."},
     {"version": "2.1.0", "date": "2026-11-23", "text": "Economic Analysis workspace (IMF WEO April 2023 groups, WDI population and GDP, DOSE regions; exploratory models with "
@@ -83,9 +89,9 @@ def download_groups(man, version):
         {"id": "econ", "title": "Economic integration", "tag": "", "tagclass": "",
          "note": "DOSE V2.14 panel and links; national crosswalks.",
          "files": pick(lambda p: p.startswith("data/v2/econ/") and not p.endswith(".json")), "per_country": ""},
-        {"id": "analysis", "title": "National panel and economic analysis", "tag": "new in 2.1", "tagclass": "exact",
-         "note": "Keyed on iso3 + year. National lights (exact sums of ADM1) with IMF WEO April 2023 groups and WDI population/GDP; "
-                 "the files behind the Economic Analysis page.",
+        {"id": "analysis", "title": "Country level (ADM0) and economic analysis", "tag": "monthly added in 4.0", "tagclass": "exact",
+         "note": "Keyed on iso3 + year (annual, with IMF WEO April 2023 groups and WDI population/GDP) or iso3 + date (monthly). "
+                 "National lights are exact sums of ADM1; also the files behind the Countries and Economic Analysis pages.",
          "files": pick(lambda p: p.startswith("data/v2/adm0/") or (p.startswith("data/v2/analysis/") and not p.endswith("summary.json"))), "per_country": ""},
         {"id": "crosswalks", "title": "Crosswalks, QA and documentation", "tag": "", "tagclass": "",
          "note": "District → GADM crosswalk, match quality, coverage QA, map-outline audit, data dictionary, validation.",
@@ -122,6 +128,7 @@ def main():
     national = json.loads((DATA / "econ" / "national" / "national_crosswalks_summary.json").read_text(encoding="utf-8"))
     qa = json.loads((DATA / "crosswalks" / "qa_summary.json").read_text(encoding="utf-8"))
     dic = json.loads((DATA / "data_dictionary.json").read_text(encoding="utf-8"))
+    outl = json.loads((DATA / "crosswalks" / "geo_match_wb_adm1_summary.json").read_text(encoding="utf-8"))
     idx = country_index()
     meta["version"] = man["version"]
     stats = {"countries": len(idx), "adm2": sum(c["n_adm2"] or 0 for c in idx),
@@ -152,12 +159,19 @@ def main():
     dose_linked = dose["dose_regions"] - dose_unlinked
     common = {"nav": NAV, "meta": meta, "root": "", "citation": citation, "bibtex": bibtex,
               "release_version": man.get("release_version", man["version"]), "agg": agg, "mf": mf}
+    ct_files = [(p, l) for p, l in (("data/v2/adm0/ntl_adm0_annual_econ.csv", "annual national panel (CSV)"),
+                                     ("data/v2/adm0/ntl_adm0_annual_econ.parquet", "Parquet"),
+                                     ("data/v2/adm0/ntl_adm0_monthly.csv", "monthly national series (CSV)"),
+                                     ("data/v2/adm0/ntl_adm0_monthly.parquet", "Parquet"),
+                                     ("data/v2/adm0/ntl_adm0_monthly_dictionary.csv", "columns")) if p in mf]
     an_files = [(p, l) for p, l in (("data/v2/adm0/ntl_adm0_annual_econ.csv", "national panel (CSV)"),
                                      ("data/v2/adm0/ntl_adm0_annual_econ.parquet", "Parquet"),
                                      ("data/v2/adm0/ntl_adm0_annual_econ_dictionary.csv", "columns"),
                                      ("data/v2/analysis/imf_weo_2023apr_groups.csv", "IMF groups"),
                                      ("data/v2/analysis/models.json", "model estimates (JSON)")) if p in mf]
     pages = {
+        "countries": ("Countries", "Every economy's nighttime lights at the country level, with population, GDP per capita and the IMF group; country profiles and downloads.",
+                      {"ct_files": ct_files}),
         "analysis": ("Economic analysis", "Exploratory analyses of nighttime lights with IMF country groups, WDI population and GDP, and DOSE regional GDP.",
                      {"an_files": an_files, "an_sum": an_sum}),
         "about": ("About", "Purpose, contribution relative to existing World Bank tools, contributors, licences, project status and future indicators.", {}),
@@ -170,7 +184,7 @@ def main():
         "download": ("Download", "Choose a dataset by level, frequency, scope and format; every file with its size and SHA-256 checksum.",
                      {"groups": download_groups(man, man["version"]), "picker_meta": picker_meta, "n_files": len(man["files"])}),
         "methods": ("Methods and validation", "Aggregation method, tested source assumptions, validation results and limitations.",
-                    {"val": val, "models_years": an_sum["years"]}),
+                    {"val": val, "models_years": an_sum["years"], "outl": outl}),
         "docs": ("Documentation", "Data dictionary, file layout, licences and version history.",
                  {"columns": dic["columns"], "status": dic["status_legend"], "changelog": CHANGELOG}),
     }

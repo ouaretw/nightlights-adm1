@@ -1,6 +1,7 @@
 """Browser checks for the Economic Analysis page and the explorer's region context
 (headless Edge via CDP; serve build/site on :8766 first).
 Run from this folder:    python check_analysis.py   (screenshots go to ./shots)"""
+import os
 import csv, io, json, math, time
 from pathlib import Path
 
@@ -22,7 +23,7 @@ def last_csv():
 
 nat = pd.read_parquet(DATA / "adm0" / "ntl_adm0_annual_econ.parquet")
 adm1 = pd.read_parquet(DATA / "adm1_wb" / "adm1_wb_annual_global.parquet")
-b = Browser(9341); b.viewport(1440, 1000)
+b = Browser(int(os.environ.get("NL_CDP_PORT", "9341"))); b.viewport(1440, 1000)
 b.goto(S + "analysis.html", "document.querySelectorAll('#a1 circle').length>100 && document.querySelectorAll('#c1 circle').length>100", 60)
 time.sleep(1); b.js(HOOK)
 

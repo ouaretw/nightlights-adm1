@@ -6,8 +6,8 @@
   const $ = (id) => document.getElementById(id);
   const BASE = new URL("./", location.href).pathname;
   const q = new URLSearchParams(location.search);
-  const safe = (n) => (n && /^(v2|v3|data)\/[^\\:]*$/.test(n) && !n.includes("..") ? n : null);
-  const next = safe(q.get("next")) || "v3/index.html";
+  const safe = (n) => (n && /^(v[0-9]+|data)\/[^\\:]*$/.test(n) && !n.includes("..") ? n : null);
+  const next = safe(q.get("next")) || "__CURRENT__/index.html";   // current version, set by build_secure_site.py
   const msg = (t, ok) => { $("msg").textContent = t; $("msg").className = ok ? "ok" : ""; };
   const btn = $("f").querySelector("button");
   const go = () => location.replace(BASE + next + location.hash);
@@ -81,7 +81,7 @@
       await idbDel("key");
       await idbPut("keys", found);
       await ready();
-      msg(found["3"] ? "Signed in - opening…" : "Signed in (access to v2) - opening…", true);
+      msg(found["3"] ? "Signed in - opening…" : "Signed in (access to v2 only) - opening…", true);
       go();
     } catch (err) {
       console.error(err);

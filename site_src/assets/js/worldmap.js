@@ -18,7 +18,7 @@ const IND = {
 const IMF = { advanced: "IMF advanced economy", emde: "IMF emerging market / developing economy", not_classified: "Not in the IMF classification" };
 const K = 7;
 const COLORS = seqColors(K);
-const st = { lvl: "adm1", ind: "mean", yi: 0, years: [], units: {}, nat: null, cls: {}, breaks: {} };
+const st = { lvl: "adm0", ind: "mean", yi: 0, years: [], units: {}, nat: null, cls: {}, breaks: {} };
 
 const natVal = (e, ind, i) => {
   if (!e || i < 0) return null;
@@ -30,7 +30,9 @@ function legend() {
   const i = IND[st.ind], key = `${st.lvl}:${st.ind}`;
   const sw = [{ cls: "sw-zero", label: "0 — observed, no detectable light" },
     { cls: "sw-missing", label: st.lvl === "adm0" ? "No value (no valid data, or population not reported)" : "No valid observation in this year" }];
-  if (st.lvl === "adm1") sw.push({ cls: "sw-unmatched", label: "No province outline (data in downloads)" });
+  if (st.lvl === "adm1") sw.push(st.ind === "mean"
+    ? { cls: "sw-group", label: "Provinces without outline: their combined mean (hover for the list)" }
+    : { cls: "sw-unmatched", label: "Provinces without outline (hover for their values)" });
   sw.push({ cls: "sw-ndlsa", label: "Non-determined legal status" });
   $("wmLegend").innerHTML = legendHTML({
     title: `${i.label}, ${st.years[st.yi]}`, unitLabel: i.unit, breaks: st.breaks[key], colors: COLORS, swatches: sw,
@@ -50,6 +52,7 @@ async function init() {
   } catch (e) { console.error(e); }
   if (!geo || !vals || !ctry) { el.innerHTML = '<p class="map-msg">The map could not be loaded. All data remain available from the Explore and Download pages.</p>'; return; }
   st.years = vals.years; st.units = vals.units; st.yi = st.years.length - 1; st.nat = nat;
+  const gapsData = vals.unmapped || {};
   for (const k of ["mean", "sum"]) {
     const all = []; for (const u of Object.values(st.units)) for (const v of u[k]) if (v > 0) all.push(v);
     st.breaks[`adm1:${k}`] = quantileBreaks(all, K);
@@ -89,6 +92,23 @@ async function init() {
       Population (WDI): <span class="v">${e.pop[i] != null ? fmt(e.pop[i]) : "not reported"}</span> · GDP pc PPP: <span class="v">${e.gdppc[i] != null ? d3.format(",.0f")(e.gdppc[i]) : "not reported"}</span>
       ${e.note ? `<br><span class="muted">${esc(e.note)}</span>` : ""}<br><span class="muted">Click to open in the explorer</span>`, ev);
   };
+  // provinces without outline: the country area under the outlined provinces carries their combined values
+  const gapLayer = g.append("g").attr("class", "lyr-gap");
+  const gapFeats = ctry.features.filter((f) => gapsData[f.properties.iso]);
+  const gaps = gapLayer.selectAll("path.gap").data(gapFeats).join("path").attr("class", "gap").attr("d", path)
+    .on("mousemove", (ev, d) => {
+      const gp = gapsData[d.properties.iso], i = st.yi, ind = st.ind === "pc" ? "mean" : st.ind;
+      const name = nat?.economies[d.properties.iso]?.name || d.properties.iso;
+      const v = (x) => (x == null ? "no valid observation" : x === 0 ? "0" : fmtExact(x));
+      const rows = gp.units.slice(0, 14).map((u) => `${esc(u.name)}: <span class="v">${v(u[ind][i])}</span>`).join("<br>");
+      showTip($("wmTip"), `<b>${esc(name)}</b><span class="muted">${gp.units.length} province${gp.units.length > 1 ? "s" : ""} without a map outline</span><br>
+        ${ind === "mean" ? `Their combined mean radiance, ${st.years[i]}: <span class="v">${v(gp.mean[i])}</span> <span class="muted">${IND.mean.unit}</span><br>` : ""}
+        <span class="muted">${esc(IND[ind].short)}, ${st.years[i]}:</span><br>${rows}${gp.units.length > 14 ? `<br><span class="muted">… and ${gp.units.length - 14} more</span>` : ""}<br>
+        <span class="muted">Source boundaries predate today's outlines (see Methods). Click to open the country.</span>`, ev);
+    })
+    .on("mouseleave", () => showTip($("wmTip"), null))
+    .on("click", (ev, d) => { location.href = `explore.html#c=${d.properties.iso}&l=adm1&s=wb&f=annual&v=table&p=${st.years[st.yi]}`; });
+  gapLayer.selectAll("path.gap-hatch").data(gapFeats).join("path").attr("class", "gap-hatch").attr("d", path);
   const units = g.append("g").attr("class", "lyr-adm1").selectAll("path").data(geo.features).join("path").attr("class", "u").attr("d", path)
     .on("mousemove", (ev, d) => {
       const u = st.units[d.properties.code]; if (!u) return;
@@ -114,8 +134,13 @@ async function init() {
   const paint = () => {
     const c = st.cls[`${st.lvl}:${st.ind}`];
     g.select(".lyr-adm1").attr("display", st.lvl === "adm1" ? null : "none");
+    gapLayer.attr("display", st.lvl === "adm1" ? null : "none");
     g.select(".lyr-adm0").attr("display", st.lvl === "adm0" ? null : "none");
     if (st.lvl === "adm1") {
+      gaps.each(function (d) {
+        const gp = gapsData[d.properties.iso];
+        this.setAttribute("fill", st.ind === "mean" ? c(gp.mean[st.yi]).color : "url(#hatch-unmatched)");
+      });
       units.each(function (d) {
         const u = st.units[d.properties.code];
         const r = c(u ? u[st.ind][st.yi] : null);
